@@ -552,21 +552,22 @@
                     continue;
                 }
     
-                // 找出工整與潦草 SVG
-                const neatPath = neatGlyphsByLabel.get(
-                    `${category}/${char}`
+                // Prefer the selected manuscript, then use another complete pair.
+                const candidates = roughGlyphsByLabel.get(char) || [];
+                const roughEntry = candidates.find(item =>
+                    item.category === category &&
+                    neatGlyphsByLabel.has(`${item.category}/${char}`)
+                ) || candidates.find(item =>
+                    neatGlyphsByLabel.has(`${item.category}/${char}`)
                 );
-    
-                const roughEntry = roughGlyphsByLabel
-                    .get(char)
-                    ?.find(item => item.category === category);
-    
-                // 找不到字體就顯示原始文字
+                const neatPath = roughEntry &&
+                    neatGlyphsByLabel.get(`${roughEntry.category}/${char}`);
+
                 if (!neatPath || !roughEntry) {
                     line.appendChild(document.createTextNode(char));
                     continue;
                 }
-    
+
                 try {
                     // 讀取兩種 SVG
                     const [rawNeatSvg, rawRoughSvg] = await Promise.all([
@@ -574,31 +575,10 @@
                         loadSvg(roughEntry.path)
                     ]);
     
-                    // 正規化 SVG
-                    const neatSvgText = normalizeSvgForMorph(
-                        rawNeatSvg, 1
-                    );
-    
-                    const roughSvgText = normalizeSvgForMorph(
-                        rawRoughSvg, 1.5
-                    );
-    
-                    // 解析 SVG
-                    const parser = new DOMParser();
-    
-                    const neatDoc = parser.parseFromString(
-                        neatSvgText,
-                        "image/svg+xml"
-                    );
-    
-                    const roughDoc = parser.parseFromString(
-                        roughSvgText,
-                        "image/svg+xml"
-                    );
-    
-                    const neatSvg = neatDoc.documentElement;
-                    const roughSvg = roughDoc.documentElement;
-    
+                    // Normalization returns SVG elements, ready for path queries.
+                    const neatSvg = normalizeSvgForMorph(rawNeatSvg, 1);
+                    const roughSvg = normalizeSvgForMorph(rawRoughSvg, 1.5);
+
                     const sourcePaths = [
                         ...neatSvg.querySelectorAll("path")
                     ];
